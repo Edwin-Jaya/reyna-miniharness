@@ -1,4 +1,5 @@
 import ast
+import math
 import operator as op
 
 from miniharness.tools.base import Tool
@@ -32,4 +33,9 @@ class Calculator(Tool):
     }
 
     def run(self, expression: str) -> str:
-        return str(_eval(ast.parse(expression, mode="eval").body))
+        result = _eval(ast.parse(expression, mode="eval").body)
+        if isinstance(result, complex):      # e.g. (-8) ** 0.5
+            raise ValueError("Result is not a real number")
+        if isinstance(result, float) and not math.isfinite(result):      # inf or nan
+            raise ValueError("Result is too large or undefined")
+        return str(result)
