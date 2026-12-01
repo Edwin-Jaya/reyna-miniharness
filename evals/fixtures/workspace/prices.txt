@@ -1,0 +1,3 @@
+notebook: 14
+lamp: 37
+chair: 85

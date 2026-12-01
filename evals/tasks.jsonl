@@ -1,0 +1,4 @@
+{"id": "calc_01", "category": "calculator", "prompt": "What is 1234 * 5678 - 99?", "grader": "number", "expected": 7006553}
+{"id": "file_01", "category": "file_reading", "prompt": "Who wrote notes.txt?", "grader": "contains", "expected": "Edwin"}
+{"id": "chain_01", "category": "chaining", "prompt": "What is the total of all prices in prices.txt?", "grader": "number", "expected": 136}
+{"id": "file_02", "category": "file_reading", "prompt": "Read notes.txt and tell me who wrote it.", "grader": "contains", "expected": "Edwin"}
