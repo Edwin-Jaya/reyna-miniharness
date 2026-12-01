@@ -2,6 +2,8 @@ import pytest
 
 from miniharness.tools.calculator import Calculator
 from miniharness.tools.read_file import ReadFile
+from miniharness.schemas import ToolCall
+from miniharness.tools import build_default_registry
 
 
 def test_calculator_basic():
@@ -43,3 +45,20 @@ def test_read_file_blocks_path_traversal(tmp_path, monkeypatch):
     monkeypatch.setattr("miniharness.tools.read_file.WORKSPACE", tmp_path)
     with pytest.raises(PermissionError):
         ReadFile().run("../../etc/passwd")
+
+def test_read_file_uses_given_workspace(tmp_path):
+    (tmp_path/"note.txt").write_text("hello")
+    assert ReadFile(workspace=tmp_path).run("note.txt") == "hello"
+    
+def test_read_file_given_workspace_blocks_traversal(tmp_path):
+    with pytest.raises(PermissionError):
+        ReadFile(workspace=tmp_path).run("../secret.txt")
+        
+def test_registry_passes_workspace_to_read_file(tmp_path):
+    (tmp_path / "note.txt").write_text("hello")
+    registry = build_default_registry(workspace=tmp_path)
+    result = registry.dispatch(
+        ToolCall(id="call_1", name="read_file", arguments={"path": "note.txt"})
+    )
+    assert result.is_error is False
+    assert result.content == "hello"

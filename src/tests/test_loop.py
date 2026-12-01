@@ -38,7 +38,27 @@ def test_stops_at_max_steps():
     assert "maximum number of steps" in result
     assert len(fake.calls) == 3
 
+def test_run_detailed_reports_max_steps():
+    # model keeps asking for tools forever
+    script = [tool_msg("calculator", {"expression": "1+1"}, f"call_{i}") for i in range(3)]
+    agent, fake = make_agent(script, max_steps=3)
+    result = agent.run_detailed("loop forever")
+    assert "maximum number of steps" in result.answer
+    assert result.stop_reason == "max_steps"
+    assert result.steps == 3
 
+def test_run_detailed_reports_answer():
+    agent, fake = make_agent([
+            tool_msg("calculator", {"expression": "12*7"}),
+            text_msg("12 * 7 = 84")   
+    ]
+    )
+    result = agent.run_detailed("What is 12 * 7?")
+    assert result.answer == "12 * 7 = 84"
+    assert result.steps == 2
+    assert result.stop_reason == "answered"
+    assert len(result.messages) == 4
+    
 def test_empty_reply_is_retried_not_returned():
     agent, fake = make_agent([
         tool_msg("calculator", {"expression": "12*7"}),

@@ -15,8 +15,15 @@ class ReadFile(Tool):
         "required": ["path"],
     }
 
+    def __init__(self, workspace: Path|None = None) -> None:
+        self.workspace = workspace
+        
     def run(self, path: str) -> str:
-        base = Path(WORKSPACE).resolve()
+        if self.workspace is None:
+            folder = WORKSPACE
+        else:
+            folder = self.workspace
+        base = Path(folder).resolve()
         target = (base / path).resolve()
         if not target.is_relative_to(base):      # blocks ../../etc/passwd
             raise PermissionError("Path is outside the workspace")

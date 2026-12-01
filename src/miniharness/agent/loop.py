@@ -2,7 +2,7 @@ from typing import Callable
 
 from miniharness.agent.prompts import SYSTEM_PROMPT
 from miniharness.config import MAX_STEPS
-from miniharness.schemas import Message
+from miniharness.schemas import Message, RunResult
 from miniharness.tools.registry import ToolRegistry
 
 ChatFn = Callable[..., Message]
@@ -21,10 +21,10 @@ class Agent:
         self.system = system
         self.max_steps = max_steps
 
-    def run(self, task: str) -> str:
+    def run_detailed(self, task: str) -> RunResult:
         messages = [Message(role="user", content=task)]
 
-        for _ in range(self.max_steps):
+        for step in range(1, self.max_steps+1):
             reply = self.chat(messages, tools=self.registry.schemas(), system=self.system)
 
             # small/local models sometimes end their turn with no text and no tool call;
@@ -35,10 +35,24 @@ class Agent:
             messages.append(reply)
 
             if not reply.tool_calls:         
-                return reply.content
+                return RunResult(
+                    answer=reply.content,
+                    messages=messages,
+                    steps=step,
+                    stop_reason="answered"
+                )
 
             for call in reply.tool_calls:
                 result = self.registry.dispatch(call)
                 messages.append(Message(role="tool", tool_result=result))
 
-        return "Stopped: reached the maximum number of steps."
+        return RunResult(
+                answer="Stopped: reached the maximum number of steps.",
+                messages=messages,
+                steps=self.max_steps,
+                stop_reason="max_steps"
+            )
+        
+    def run(self, task) -> str:
+        detailed = self.run_detailed(task)
+        return detailed.answer
