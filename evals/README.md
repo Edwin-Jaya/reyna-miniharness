@@ -59,7 +59,28 @@ Steps 1–4 change *how* we measure. Steps 5–6 are the measurements. Nothing f
 
 ## v1: (step 1) recording what happened
 
-_To be written when step 1 lands._
+_Full write-up when step 1 is finished (1e: runner tests)._
+
+### Finding: temperature can't be set any more (2026-12-02)
+
+Step 1b set `temperature` explicitly so runs would be reproducible. The first two runs after that (`20261202-104400.jsonl`, `20261202-105504.jsonl`, commit `3b9d820`) failed on **all 40 trials each**:
+
+```
+TypeError: Messages.create() got an unexpected keyword argument 'temperature'
+```
+
+**Cause:** Anthropic Python SDK 2.9 sends API version `2026-10-21`. That version removes `temperature`, `top_p` and `top_k` from the Messages API: sending them returns a 400 on every model, even at the default value of 1.0, and the SDK no longer accepts the argument. There is no replacement; requests sample with the model's defaults. ([migration guide](https://platform.claude.com/docs/en/api/migration-2026-10-21))
+
+**What changed:**
+- `temperature` was removed from `llm.chat`, `config.py` and `.env.example`.
+- Each record now stores `anthropic_sdk` (the SDK version, which fixes the API version) instead of a temperature that wasn't actually sent.
+- `pyproject.toml` now requires `anthropic>=2.9`.
+
+**What this means for the results:**
+- **Claude models:** sampling is the model default and can't be changed. Comparisons between Claude runs are fair, but you can't make them less random.
+- **Local models (LM Studio):** sampling comes from the settings in LM Studio itself. Write down the temperature shown in LM Studio for every run you report (see the run table below).
+
+**Why the eval held up:** each failed trial was recorded as `status: "error"`, `passed: null`, not as a wrong answer. The summary showed 0 graded and 40 errors, so nobody would mistake it for "the model scored 0%". This is the "error vs wrong" rule from v0 working as intended.
 
 ## Final results
 

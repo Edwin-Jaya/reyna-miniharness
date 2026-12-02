@@ -10,7 +10,6 @@ load_dotenv(PROJECT_ROOT / ".env")
 ENDPOINT = os.getenv("ENDPOINT")      
 API_KEY = os.getenv("API_KEY")
 MODEL = os.getenv("MODEL", "your-model-name") 
-TEMPERATURE = float(os.getenv("TEMPERATURE","1.0"))
 
 MAX_TOKENS = 1024
 MAX_STEPS = 5

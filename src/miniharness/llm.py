@@ -1,5 +1,5 @@
 import anthropic
-from miniharness.config import API_KEY, ENDPOINT, MAX_TOKENS, MODEL, TEMPERATURE
+from miniharness.config import API_KEY, ENDPOINT, MAX_TOKENS, MODEL
 from miniharness.schemas import Message, ToolCall
 
 if not API_KEY:
@@ -50,7 +50,6 @@ def chat(messages: list[Message], tools: list[dict], system: str, model: str | N
     resp = _client.messages.create(
         model=model or MODEL,
         max_tokens=MAX_TOKENS,
-        temperature=TEMPERATURE,
         system=system,
         messages=_to_api(messages),
         tools=tools,

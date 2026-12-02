@@ -1,4 +1,5 @@
 import argparse
+from importlib.metadata import version
 import hashlib
 import json
 import subprocess
@@ -7,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from miniharness.agent.prompts import PROMPTS
-from miniharness.config import MAX_STEPS, MAX_TOKENS, MODEL, PROJECT_ROOT, TEMPERATURE
+from miniharness.config import MAX_STEPS, MAX_TOKENS, MODEL, PROJECT_ROOT
 from miniharness.tools import build_default_registry
 from miniharness.agent.loop import Agent
 from miniharness.evals.graders import GRADERS
@@ -105,7 +106,9 @@ def run_settings(model: str, prompt_variant: str) -> dict:
         "prompt_variant": prompt_variant,
         # changes if the prompt text is edited, even when the name stays the same
         "prompt_sha": hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8],
-        "temperature": TEMPERATURE,
+        # SDK 2.9+ sends API version 2026-10-21, which has no temperature/top_p/top_k:
+        # sampling is the server default, so record the SDK version instead
+        "anthropic_sdk": version("anthropic"),
         "max_tokens": MAX_TOKENS,
         "max_steps": MAX_STEPS,
         **git_info(),
