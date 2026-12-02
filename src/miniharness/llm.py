@@ -1,5 +1,5 @@
 import anthropic
-from miniharness.config import API_KEY, ENDPOINT, MAX_TOKENS, MODEL
+from miniharness.config import API_KEY, ENDPOINT, MAX_TOKENS, MODEL, TEMPERATURE
 from miniharness.schemas import Message, ToolCall
 
 if not API_KEY:
@@ -42,11 +42,15 @@ def _to_api(messages: list[Message]) -> list[dict]:
     return out
 
 
-def chat(messages: list[Message], tools: list[dict], system: str) -> Message:
-    """One model call. Returns our Message, not the raw API response."""
+def chat(messages: list[Message], tools: list[dict], system: str, model: str | None = None) -> Message:
+    """One model call. Returns our Message, not the raw API response.
+
+    `model` overrides MODEL from .env (used by the eval runner to compare models).
+    """
     resp = _client.messages.create(
-        model=MODEL,
+        model=model or MODEL,
         max_tokens=MAX_TOKENS,
+        temperature=TEMPERATURE,
         system=system,
         messages=_to_api(messages),
         tools=tools,
