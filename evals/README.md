@@ -8,16 +8,18 @@ This file is the lab notebook for Phase 2. Every number in the article should tr
 pip install -e ".[dev]"
 cp .env.example .env            # set ENDPOINT, MODEL, API_KEY
 pytest                          # graders, loop and tools, no model needed
-python -m miniharness.evals.runner
+python -m miniharness.evals.runner                         # baseline prompt, 10 trials, MODEL from .env
+python -m miniharness.evals.runner --prompt no_questions --trials 20
+python -m miniharness.evals.runner --model claude-haiku-5-5
 ```
 
-Results are written to `evals/results/<timestamp>.jsonl`, one line per trial.
+Results are written to `evals/results/<timestamp>.jsonl`, one line per trial. Commit before running: the runner warns if there are uncommitted changes, and each record stores `git_dirty`.
 
 ## Progress
 
 | Step | Change | Status | Commit |
 |---|---|---|---|
-| 1 | Record tool calls, prompt variant and run settings in each result | in progress | |
+| 1 | Record tool calls, prompt variant and run settings in each result | done | `3b9d820`, `97765ef`, + 1e tests |
 | 2 | Tighten graders (check behaviour, not just text) | todo | |
 | 3 | Timeouts and a calculator that can't hang | todo | |
 | 4 | Add 4–6 tasks, including trap tasks | todo | |
@@ -59,7 +61,43 @@ Steps 1–4 change *how* we measure. Steps 5–6 are the measurements. Nothing f
 
 ## v1: (step 1) recording what happened
 
-_Full write-up when step 1 is finished (1e: runner tests)._
+**Goal:** every line in a results file answers *which model, which prompt, what settings, which code, and what did the agent actually do?* without relying on my notes. This closes v0 gaps 1, 3 and 5.
+
+**What each record now contains:**
+
+| Field | What it answers | Added in |
+|---|---|---|
+| `prompt_variant` | Which named system prompt (`baseline`, `read_file_first`, `no_questions`) | 1a, 1d |
+| `prompt_sha` | First 8 hex chars of the SHA-256 of the exact prompt text. Changes if the text is edited under the same name | 1d |
+| `tool_calls` | Every tool the agent called, with its arguments, in order | 1c |
+| `tool_errors` | How many tool calls came back with `is_error` | 1c |
+| `model` | Model id (overridable with `--model`) | 1d |
+| `anthropic_sdk` | SDK version, which fixes the API version (see the temperature finding below) | 1d |
+| `max_tokens`, `max_steps` | Limits the run used | 1d |
+| `git_commit`, `git_dirty` | Which code ran, and whether it had uncommitted changes | 1d |
+
+**Prompt variants** (`src/miniharness/agent/prompts.py`): each variant is the baseline plus **one** extra line, so a score change has one possible cause. `test_prompts.py` enforces this: every variant starts with the baseline, and no two are identical.
+
+**Tests:** 26 → 30. New: `test_prompts.py` (1) and `test_runner.py` (3):
+
+| Test | Checks | Would have caught |
+|---|---|---|
+| `test_run_task_records_tool_calls` | Calls are recorded with name **and** arguments | Recording only names, or wrong arguments |
+| `test_run_task_counts_tool_errors` | A call to a nonexistent tool counts as 1 error and still appears in the trace | The `m is None` bug from 1c (verified by putting the bug back) |
+| `test_run_task_records_api_error` | An API failure gives `status: "error"`, `passed: None`, and an empty trace | The error branch using `trace` before it exists (verified the same way) |
+
+Each test was also checked to **fail** when its expectation is wrong. `test_run_task_records_tool_calls` alone could not catch the `tool_errors` bug, because the bug always returns 0 and that test expects 0. You need a test where the right answer and the buggy answer differ.
+
+**Smoke run:** `20261202-133348.jsonl` (1 trial per task, `google/gemma-4-e4b`, `baseline`, prompt_sha `9b40b7cc`, commit `97765ef`, `git_dirty: false`). This only checks that recording works; it is not a result.
+
+| Task | Passed | `tool_calls` |
+|---|---|---|
+| calc_01 | yes | `calculator("1234 * 5678 - 99")` |
+| file_01 | no | `[]` |
+| chain_01 | yes | `read_file("prices.txt")`, `calculator("14 + 37 + 85")` |
+| file_02 | yes | `read_file("notes.txt")` |
+
+`file_01` failing with `tool_calls: []` shows the trace doing its job: the agent **never tried** to read the file. That's a different failure from calling `read_file` with a bad path (`tool_errors > 0`), and it needs a different fix: the prompt, not the tool.
 
 ### Finding: temperature can't be set any more (2026-12-02)
 
@@ -106,5 +144,8 @@ Bugs I wrote while building this, and what each one would have done to the resul
 | 1c | `m.tool_result is not None and m.is_error` | `AttributeError` (`is_error` is on `ToolResult`, not `Message`) | Fake run (crashed) |
 | 1c | `trace.tool_calls` on a dict | `AttributeError` on every graded trial | Fake run (crashed) |
 | 1c | Error branch used `trace`, which only exists when the model call succeeded | One API failure would crash the **whole eval run** instead of being recorded as `status: "error"` | Code review |
+| 1e | An empty `src/tests/__init__.py` appeared | `tests` became a package, `from fakes import ...` failed, and **every** test file using fakes broke | Full `pytest` run |
+| 1e | Expected `tool_calls == [{"expression": "2+2"}]` (only the arguments) | Test fails, but the expectation was wrong, not the code | Reading pytest's diff |
+| 1e | `chat=broken_chat()` and then `chat=chat.chat` | Called the function instead of passing it; then treated a function like an object | Test errors |
 
 Lesson: most of these fail **silently**. An eval that gives wrong numbers without crashing is worse than one that crashes.
